@@ -668,3 +668,102 @@ React의 use Hook을 사용하여 서버에서 클라이언트로 데이터를 �
 하지만 클라이언트 컴포넌트에서는 async가 불가능하기 때문에 직접 fetch가 불가능 합니다. (렌더링 중 fetch 금지)
 이런 이유 때문에 서버에서 fetch한 결과를 prop으로 넘기고, 클라이언트에서는 use(promise)를 써서 데이터를 가져옵니다.
 
+
+## 2026.11.25
+
+# 1.Fetching Data (데이터 가져오기)
+위의 예(/blog/page.tsx)에서 <Posts>컴포넌트는 <Suspense>안에 싸여 있습니다.
+즉, promise가 해결되는 동안 fallback이 표시됩니다.
+스트리밍에 대해 자세히 알아보세요
+
+[코드 추가 설명]
+use를 import합니다
+Promise로 부터 받은 객체를 사용하기 위해 use(posts)를 사용하고 있습니다.
+
+# Fetch의 이해
+fetch(url).then((res) => res.json()) 이라는 부분이 있습니다
+
+fetch(url)
+fetch() 함수는 브라우저의 Fetch API로, HTTP 요청을 보낼 때 사용됩니다.
+기본적으로 GET 방식으로 요청을 수행합니다.
+첫 번째 인자로 요청(request)할 URL, 두 번째 인자로 요청 옵션을 전달합니다.
+옵션은 method, headers, body 등이 있습니다. developer.mozilla.org
+Promise<Response> 객체를 반환합니다.
+응답이 도착하면 then()을 통해 결과를 처리합니다.
+성공적으로 응답이 도착하면 resolve() 함수가 호출됩니다.
+
+HTTP 상태 코드가 4xx/5xx 이어도 Promise는 reject(오류)되지 않습니다.
+네트워크 에러(통신 오류)가 아니라면 무조건 resolve가 됩니다.
+따라서 404,500 등의 오류를 처리하려면 예외처리가 별도로 필요합니다.
+
+1. Promise의 기본 구조
+   nex Promise()를 호출하면 Promise 객체가 생성됩니다
+   생성자의 인자로 callback 함수가 들어가는데, 이 callback은 두 개의 매개변수를 받습니다.
+   -resolve: 작업이 성공했을 때 호출하는 함수
+   -reject: 작업이 실패했을 때 호출하는 함수
+
+2. resolve()의 기능
+
+3. .
+4. 이미 존재하는 Promise를 resolve하는 경우
+
+
+.then((res) => ...)
+fetch()가 반환하는 Promise 객체가 .then() 메서드를 가지고 있습니다.
+Promise 객체가 resolve(성공)되면, .then()의 callback 함수가 실행됩니다.
+여기서 res는 서버에서 반환된 Promise 객체입니다.
+Promise 객체는 status, header, body 등 HTTP 응답 전체를 포함합니다.
+res.ok는 상태 코드가 200~299인지 불리언(Boolean)으로 알려줍니다.
+res.status는 숫자로 알려줍니다.(예: 200,404)
+fetch와 마찬가지로 예외처리는 별도로 해야 합니다.
+
+res.json()
+res.json()은 이 Response 객체의 본문(body)을 JSON으로 파싱하는 비동기 함수입니다.
+내부적으로 문자열 행태의 Response body를 읽고, JSON.parse()를 수행하여 자바스크립트객체로 변환 합니다.
+이 함수도 Promise를 반환하기 때문에 다시 then() 체이닝을 통해 파싱된 데이터를 사용할 수 있습니다.
+파싱이 완료되면 resolve(성공)되고, 파싱에 실패(유효하지 않은 JSON)하면 reject(거부)됩니다.
+Response body는 한 번만 읽을 수 있습니다. res.json() 또는 res.text() 등 하나만 사용이 가능 합니다.
+내부적으로는 response stream -> text -> JSON.parse(text) 처럼 동작합니다.
+JSON 파싱 에러의 예외 처리가 필요합니다.
+
+# Suspense Component란 무엇인가?
+비동기 작업 중에 UI의 일부를 일시적으로 대체 UI(fallback)로 보여주어 사용자 경험을 향상시키는 React 기능이니다.(예: 데이터 로딩, 컴포넌트 동적 임포트)
+[Suspense의 핵심 기능]
+비동기 작업이 완료될 때까지 해당 컴포넌트 트리 렌더링을 일시 중지합니다.
+작업이 완료되면 실제 UI로 자동 전환합니다.
+비동기 로딩 중 보여줄 fallback UI(로딩 인디케이터 등)를 지정할 수 있습니다.
+import하여 사용합니다. import {Suspense} from 'react'
+
+Suspense 내부에 여러 개의 컴포넌트가 있을 경우, 내부 컴포넌트 중 하나라도 로딩 중이면 fallback UI가 표시되고, 모든 작업이 완료되면 한번에 실제 UI가 노출됩니다.
+이 기능을 활용하면 여러 비동기 컴포넌트를 독립적으로 대기 하거나, 병렬 로딩 상태를 효과적으로 관리할 수 있습니다.
+
+# Promise<...>란 무엇인가?
+Next.js 15.1부터 주요 내부 API들이 비동기(Promise 기반) 구조로 변경 되었습니다.
+
+내부 API(예: params.searchParams, headers, cookies)가 즉시 사용 가능한 값이 아니라 비동기적으로 처리되며 Promise를 반환하게 됩니다.
+즉 Promise<...>는 비동기 연산의 결과를 나타내는 객체 타입으로, 연산이 즉시 완료되지 않고 미래의 어느 시점에서 결과가 결정될 때 이를 표현한다는 의미 입니다.
+Promise<{id: string}>는 미래에 {id: string} 객체를 반환하겠다는 약속입니다.
+즉, 서버 컴포넌트로부터 Promise<{id: string}> 객체를 받았다면, 클라이언트 컴포넌트에서는 use Hook을 사용해서 개별 데이터에 접근 합니다.
+
+# 서버 컴포넌트에서 getPost() 함수를 사용 하려면(2)
+[데이터의 전체적인 흐름]
+
+1. blog에 접속하면 getPost 라이브러리를 호출하여 fetch 정보를 전달합니다.
+2. getPost는 받은 정보를 이용하여 fetch 데이터를 가져온 후 json 형태로 blog에 return합니다.
+3. blog는 getPost로부터 받은 데이터를 posts 컴포넌트에 props로 전달합니다
+4. 이때 blog는 Posts로 부터 데이터를 받을 때까지 Suspense로 fallback UI를 실행합니다
+5. Posts 컴포넌트는 받은 props를 use Hook을 사요하여 데이터를 저장합니다.
+6. 저장된 ㅔㄷ이터는 map함수를 사요아형 list를 만들고 그 결과를 blog로 return합니다.
+7. list를 받으면 blog는 fallback UI 실행을 중지하고 즉시 list를 렌더링합니다.
+
+# 데이터 가져오기(Fetching Data)
+1-4. 커뮤니티 라이브러리(서드파티(third-party)라이브러리 및 도구)
+클라이언트 컴포넌트의 fetch data는 SWR 또는 React Query와 같은 커뮤니티 라이브러리를 사용할 수 있습니다.
+SWR(Stale-While-Revalidate) : Vercel에서 만든 라이브러리로 먼저 캐시된(stale/오래된) 데이터를 빠르게 보여준 후, 백그라운드에서 최신 데이터(revalidate)를 다시 가져옵니다.
+그리고 최신 데이터가 도착하면 자동으로 화면을 업데이트 합니다.
+이런 라이브러리 캐싱, 스트리밍 및 기타 기능에 대한 자체적인 의미(semantics)를 가지고 있습니다. 예를 들어 SWR을 사용한 예제는 다음과 같습니다
+예제를 사용하려면 먼저 SWR을 import해 줘야 합니다.
+오류를 수정하기 위해서는 다음과 같이 url의 타입만 명시하면 됩니다.
+
+
+2. 중복된 요청 제거 및 데이터 캐시
